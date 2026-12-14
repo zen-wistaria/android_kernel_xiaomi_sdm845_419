@@ -20,7 +20,7 @@ NOMOUNT_REPO="https://github.com/maxsteeel/nomount.git"
 NOMOUNT_COMMIT="${NOMOUNT_COMMIT:-6849f00a342b80338fb4398765f75f014dbcd557}"
 
 # BakaSU commit to pin (reproducible build)
-BAKASU_COMMIT="${BAKASU_COMMIT:-d5e9e025b8b49155f8014684d64c91742b465f65}"
+BAKASU_COMMIT="${BAKASU_COMMIT:-ee6f4c6d95aceb355856382e933b796e32df47d1}"
 BAKASU_REPO="https://github.com/Baka-SU/BakaSU.git"
 
 DEFCONFIG_FRAGMENTS=(
@@ -70,7 +70,27 @@ setup_bakasu() {
 	if [ "$(git -C "${ROOT_DIR}/KernelSU" rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
 		git -C "${ROOT_DIR}/KernelSU" fetch --unshallow origin 2>/dev/null || true
 	fi
-	git -C "${ROOT_DIR}/KernelSU" checkout --detach "$BAKASU_COMMIT"
+	git -C "${ROOT_DIR}/KernelSU" checkout --force --detach "$BAKASU_COMMIT"
+
+	# Fix upstream BakaSU < 5.1 flex_array add_type(): register new SELinux types
+	# with SUSFS v2.4.0 so selinux_hide hides newly added KSU types on kernel 4.19.
+	local sepolicy="${ROOT_DIR}/KernelSU/kernel/selinux/sepolicy.c"
+	if [[ -f "$sepolicy" ]]; then
+		log "Patching BakaSU sepolicy.c for kernel 4.19 SUSFS add_type()"
+		awk '
+			/flex_array_put_ptr\(db->sym_val_to_name\[SYM_TYPES\]/ { in_flex = 1 }
+			in_flex && /susfs_add_sus_type/ { has_call = 1 }
+			in_flex && /return true;/ {
+				if (!has_call) {
+					print "#ifdef CONFIG_KSU_SUSFS"
+					print "    susfs_add_sus_type(type_name, type->value);"
+					print "#endif // #ifdef CONFIG_KSU_SUSFS"
+				}
+				in_flex = 0
+			}
+			{ print }
+		' "$sepolicy" > "${sepolicy}.tmp" && mv "${sepolicy}.tmp" "$sepolicy"
+	fi
 
 	log "Wiring drivers/kernelsu"
 	ln -sfn ../KernelSU/kernel "${ROOT_DIR}/drivers/kernelsu"
