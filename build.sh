@@ -17,7 +17,7 @@ KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-linux}"
 
 # NoMount commit to pin (reproducible build)
 NOMOUNT_REPO="https://github.com/maxsteeel/nomount.git"
-NOMOUNT_COMMIT="${NOMOUNT_COMMIT:-bf1847f98fed382369c43bfd652cd93774b9b8e3}"
+NOMOUNT_COMMIT="${NOMOUNT_COMMIT:-6849f00a342b80338fb4398765f75f014dbcd557}"
 
 # BakaSU commit to pin (reproducible build)
 BAKASU_COMMIT="${BAKASU_COMMIT:-d5e9e025b8b49155f8014684d64c91742b465f65}"
